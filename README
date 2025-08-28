@@ -1,0 +1,255 @@
+# Resume Analyzer API 🚀
+
+Sistema de análise de currículos usando IA local (sem APIs públicas) para matching entre candidatos e modelos de vaga com critérios específicos.
+
+## 🌟 Características
+
+- **Análise por IA Local**: Usa modelos Phi-3 da Microsoft rodando localmente
+- **Multi-critério**: Avalia candidatos contra múltiplos modelos de vaga simultaneamente
+- **Scoring Inteligente**: Combina embeddings, análise de LLM e matching de skills
+- **Suporte Multilíngue**: Português e Inglês
+- **API REST**: FastAPI com documentação automática
+- **Processamento em Batch**: Análise de múltiplos currículos
+
+## 📋 Requisitos
+
+- Python 3.8+
+- 8GB RAM mínimo (16GB recomendado)
+- 10GB espaço em disco para modelos
+- GPU opcional (melhora significativamente a performance)
+
+## 🛠️ Instalação
+
+### 1. Clone o repositório
+
+```bash
+git clone <your-repo-url>
+cd resume-analyzer
+```
+
+### 2. Crie ambiente virtual
+
+```bash
+python -m venv venv
+
+# Windows
+venv\Scripts\activate
+
+# Linux/Mac
+source venv/bin/activate
+```
+
+### 3. Execute o script de setup
+
+```bash
+python setup.py
+```
+
+## 🚨 Resolução de Problemas
+
+### Erro do ChromaDB
+
+Se você encontrar o erro `sqlite3.OperationalError: no such column: collections.topic`:
+
+1. Execute o script de reset:
+```bash
+python reset_chromadb.py
+```
+
+2. Ou manualmente delete a pasta:
+```bash
+# Windows
+rmdir /s /q data\embeddings
+
+# Linux/Mac
+rm -rf data/embeddings
+```
+
+### Erro de Dependências
+
+Se houver conflitos de dependências:
+
+```bash
+python fix_dependencies.py
+```
+
+## 🚀 Uso Rápido
+
+### 1. Inicie o servidor
+
+```bash
+uvicorn app.main:app --reload
+```
+
+### 2. Acesse a documentação
+
+http://localhost:8000/docs
+
+### 3. Exemplo de requisição
+
+```python
+import requests
+import json
+
+# Modelo de vaga
+job_model = {
+    "id": "dev-001",
+    "name": "Desenvolvedor Full Stack",
+    "description": "Procuramos desenvolvedor full stack experiente",
+    "categories": [
+        {
+            "category_name": "Backend",
+            "weight": 40,
+            "items": [
+                {
+                    "name": "Python",
+                    "skill_level": "advanced",
+                    "weight": 80,
+                    "is_mandatory": True
+                },
+                {
+                    "name": "FastAPI",
+                    "skill_level": "intermediate",
+                    "weight": 60,
+                    "is_mandatory": False
+                }
+            ]
+        },
+        {
+            "category_name": "Frontend",
+            "weight": 30,
+            "items": [
+                {
+                    "name": "React",
+                    "skill_level": "intermediate",
+                    "weight": 70,
+                    "is_mandatory": True
+                }
+            ]
+        },
+        {
+            "category_name": "DevOps",
+            "weight": 30,
+            "items": [
+                {
+                    "name": "Docker",
+                    "skill_level": "intermediate",
+                    "weight": 50,
+                    "is_mandatory": False
+                }
+            ]
+        }
+    ],
+    "total_categories": 3,
+    "total_criteria": 4,
+    "mandatory_criteria": 2
+}
+
+# Preparar requisição
+files = {'resume': open('curriculo.pdf', 'rb')}
+data = {'request': json.dumps({"job_models": [job_model]})}
+
+# Enviar requisição
+response = requests.post(
+    'http://localhost:8000/api/v1/analyze-resume', 
+    files=files, 
+    data=data
+)
+
+# Resultado
+print(json.dumps(response.json(), indent=2))
+```
+
+## 📊 Estrutura da Resposta
+
+```json
+{
+  "resume_id": "uuid",
+  "candidate_name": "João Silva",
+  "results": [
+    {
+      "model_id": "dev-001",
+      "model_name": "Desenvolvedor Full Stack",
+      "overall_score": 75.5,
+      "category_scores": {
+        "Backend": 85.0,
+        "Frontend": 65.0,
+        "DevOps": 70.0
+      },
+      "matched_skills": [
+        {
+          "skill": "Python",
+          "category": "Backend",
+          "required_level": "advanced",
+          "weight": 80,
+          "is_mandatory": true
+        }
+      ],
+      "missing_skills": ["React"],
+      "recommendations": [
+        "✅ Strong candidate - Well-suited for the position",
+        "💪 Strong performance in: Backend",
+        "📚 Development needed in: Frontend"
+      ],
+      "confidence_level": 85.0
+    }
+  ],
+  "processing_time": 2.5
+}
+```
+
+## 🔧 Configuração
+
+Edite o arquivo `.env` para ajustar configurações:
+
+```env
+# Modo desenvolvimento (não carrega LLM)
+DEVELOPMENT_MODE=true
+
+# Modelos
+EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+LLM_MODEL=microsoft/Phi-3-mini-4k-instruct
+
+# Pesos do scoring (devem somar 1.0)
+SKILL_MATCH_WEIGHT=0.4
+EXPERIENCE_WEIGHT=0.3
+CONTEXT_WEIGHT=0.3
+```
+
+## 📁 Estrutura do Projeto
+
+```
+resume-analyzer/
+├── app/
+│   ├── api/
+│   │   └── endpoints.py       # Endpoints da API
+│   ├── services/
+│   │   ├── ai_analyzer.py     # Análise com LLM
+│   │   ├── document_parser.py # Parser de documentos
+│   │   ├── embedding_service.py # Serviço de embeddings
+│   │   └── scoring_service.py  # Cálculo de scores
+│   ├── models/
+│   │   └── schemas.py         # Modelos Pydantic
+│   ├── config.py              # Configurações
+│   └── main.py                # Aplicação FastAPI
+├── data/
+│   ├── embeddings/            # ChromaDB storage
+│   └── models/                # Modelos baixados
+├── requirements.txt           # Dependências
+├── setup.py                   # Script de instalação
+├── fix_dependencies.py        # Correção de dependências
+├── reset_chromadb.py         # Reset do banco de embeddings
+└── .env                      # Variáveis de ambiente
+```
+
+## 🤝 Contribuindo
+
+1. Fork o projeto
+2. Crie sua feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit suas mudanças (`git commit -m 'Add some AmazingFeature'`)
+4. Push para a branch (`git push origin feature/AmazingFeature`)
+5. Abra um Pull Request
+
+## 📝 Licença
+
+Este projeto está sob a licença MIT.
